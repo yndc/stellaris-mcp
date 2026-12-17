@@ -119,6 +119,19 @@ std::vector<void*> ScriptTypes(uintptr_t db_global) {
 }
 constexpr std::ptrdiff_t kTypeKey = 0x20;
 
+// These commands need a payload prepared before IsValid can evaluate them.
+const char* ParameterizedTool(const std::string& key) {
+    if (key == "action_declare_war") return "stellaris_declare_war";
+    if (key == "action_offer_peace" || key == "action_offer_peace_diplomacy_view")
+        return "stellaris_offer_peace";
+    if (key == "action_offer_trade_deal") return "stellaris_offer_trade";
+    if (key == "action_invite_to_federation" || key == "action_vote_for_federation_law" ||
+        key == "action_vote_for_federation_type") return "stellaris_propose_federation";
+    if (key == "action_demand_subjugation" || key == "action_ask_to_become_subjugated" ||
+        key == "action_negotiate_existing_agreement") return "stellaris_propose_subject_agreement";
+    return nullptr;
+}
+
 struct NewActionCtx {
     uintptr_t create;
     void* type;
@@ -178,6 +191,12 @@ nlohmann::json ContactsManager::GetDiplomaticActionsJson(uint32_t country_id) {
         }
         std::string key;
         SafeReadPdxString((const void*)((uintptr_t)type + kTypeKey), key);
+        if (const char* tool = ParameterizedTool(key)) {
+            CommandBuilder::Get().CallGuarded(&CallDeleteAction, action);
+            out.push_back({{"action", key}, {"can_propose", false}, {"tool", tool},
+                           {"reason", "Requires parameters. Preview with the indicated tool."}});
+            continue;
+        }
         auto cmd = CommandBuilder::Get().Create(pr::kSpec);
         cmd.Set<uint64_t>(kAction, (uint64_t)(uintptr_t)action);  // freed with the unposted command
         std::string why;
@@ -191,6 +210,8 @@ nlohmann::json ContactsManager::GetDiplomaticActionsJson(uint32_t country_id) {
 }
 
 nlohmann::json ContactsManager::ProposeDiplomaticAction(uint32_t country_id, const std::string& action_key) {
+    if (const char* tool = ParameterizedTool(action_key))
+        return {{"success", false}, {"error", std::string("Use ") + tool + " to choose terms"}};
     if (!GetPlayerCountry()) return { {"error", "No player country (not in game?)"} };
     void* type = nullptr;
     for (void* t : ScriptTypes(base_address_ + sdk::glob::TGameDatabase_CDiplomaticActionTypeDatabase_pInstance)) {
@@ -272,7 +293,10 @@ nlohmann::json ContactsManager::GetContactsInfo(const std::string& mode) {
         if (other_ref == own_id || other_id >= c_cap) continue;
 
         void* other_ptr = nullptr;
-        if (!SafeReadPtr((const void*)((uintptr_t)carr + other_id * 16 + 8), &other_ptr) || !other_ptr) continue;
+        uint32_t current_ref = UINT32_MAX;
+        if (!SafeReadPtr((const void*)((uintptr_t)carr + other_id * 16 + 8), &other_ptr) || !other_ptr ||
+            !SafeReadU32((const void*)((uintptr_t)other_ptr + sdk::rt::CCountry_id), &current_ref) ||
+            current_ref != other_ref) continue;
 
         uint8_t f0 = 0, f1 = 0, f2 = 0;
         // the relation's state bits (contact, communications, pacts ...) start at CRelation::contact
@@ -305,7 +329,7 @@ nlohmann::json ContactsManager::GetContactsInfo(const std::string& mode) {
         if (has_comm) {
             known_count++;
             empires.push_back({
-                {"country_id", other_id},
+                {"country_id", other_ref},
                 {"name", loc_name},
                 {"name_key", name_key},
                 {"country_type", country_type},
@@ -319,7 +343,7 @@ nlohmann::json ContactsManager::GetContactsInfo(const std::string& mode) {
         } else if (has_contact) {
             // First contact in progress
             first_contacts.push_back({
-                {"country_id", other_id},
+                {"country_id", other_ref},
                 {"name", loc_name},
                 {"country_type", country_type},
                 {"status", "first_contact_in_progress"}

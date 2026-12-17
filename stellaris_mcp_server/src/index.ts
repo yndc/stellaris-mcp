@@ -2,6 +2,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { PipeClient } from "./pipe_client.js";
 import { registerTools } from "./tools.js";
+import { registerDiplomacyTools } from "./diplomacy.js";
 import { registerSessionTools } from "./session_tools.js";
 import { registerSetupTools } from "./setup_tools.js";
 import { registerAttentionTools, withAttentionNotes } from "./attention.js";
@@ -34,6 +35,7 @@ async function main() {
 
   // Register all Stellaris tools
   registerTools(server, client);
+  registerDiplomacyTools(server, client);
   registerSessionTools(server, client);
   registerSetupTools(server, client);
   registerAttentionTools(server, client);

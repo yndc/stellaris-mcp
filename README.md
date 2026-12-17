@@ -1,5 +1,12 @@
 # Stellaris MCP Bridge
 
+**Diplomacy fork** · [Tool reference, examples and build instructions](docs/diplomacy.md)
+
+This fork of [Yidhar/stellaris-mcp](https://github.com/Yidhar/stellaris-mcp) adds 12 tools for Windows
+Stellaris 4.6.2 single-player. An agent can answer proposals, declare wars, set defensive goals, negotiate
+peace, trade resources, form federations, vote and negotiate subject agreements. The seven new action tools
+preview by default. Pass `preview: false` to submit. Use the server and DLL from the same build.
+
 [![English](https://img.shields.io/badge/lang-English-blue.svg)](#)
 [![Chinese](https://img.shields.io/badge/lang-%E4%B8%AD%E6%96%87-red.svg)](./README.zh-CN.md)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
@@ -55,7 +62,9 @@ The system is engineered around three primary design requirements:
 
 ---
 
-## Tool Catalog (29 Tools)
+## Selected tools
+
+See [Diplomacy](docs/diplomacy.md) for all 12 additions. The MCP server's `tools/list` gives the full catalog.
 
 ### Layer 1: Global Perception
 

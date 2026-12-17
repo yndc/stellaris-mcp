@@ -253,6 +253,14 @@ nlohmann::json IPCServer::ProcessRequest(const nlohmann::json& req) {
         fut = TaskQueue::Get().Enqueue([fleet_id, system_id, queue]() {
             return GalaxyManager::Get().BuildOutpost(fleet_id, system_id, queue);
         });
+    } else if (method == "get_diplomatic_inbox" || method == "respond_to_diplomacy" ||
+               method == "get_wars" || method == "get_war_goals" || method == "declare_war" ||
+               method == "set_defender_war_goal" || method == "offer_peace" ||
+               method == "offer_trade" || method == "get_diplomatic_options" || method == "get_relationships" ||
+               method == "propose_federation" || method == "propose_subject_agreement") {
+        fut = TaskQueue::Get().Enqueue([method, params]() {
+            return ContactsManager::Get().Diplomacy(method, params);
+        });
     } else if (method == "get_diplomatic_actions") {
         uint32_t country_id = params.value("country_id", 0xFFFFFFFFu);
         fut = TaskQueue::Get().Enqueue([country_id]() { return ContactsManager::Get().GetDiplomaticActionsJson(country_id); });

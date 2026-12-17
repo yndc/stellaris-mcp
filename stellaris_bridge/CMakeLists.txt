@@ -27,6 +27,7 @@ add_library(stellaris_bridge SHARED
     src/market_manager.cpp
     src/discoveries_manager.cpp
     src/contacts_manager.cpp
+    src/diplomacy.cpp
     src/outliner_manager.cpp
 )
 

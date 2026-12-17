@@ -585,6 +585,7 @@ nlohmann::json GameState::GetAttentionJson() {
         if (popup) out["resumes_when_closed"] = auto_unpause && !multiplayer;
     }
     out["pending_events"] = events;
+    ContactsManager::Get().AddDiplomaticAttention(out);
     return out;
 }
 
@@ -619,6 +620,8 @@ nlohmann::json GameState::GetStatusJson() {
         if (a.contains("pause_reason")) root["pause_reason"] = a["pause_reason"];
         if (a.contains("resumes_when_closed")) root["resumes_when_closed"] = a["resumes_when_closed"];
         root["pending_events"] = a.value("pending_events", nlohmann::json::array());
+        root["pending_diplomacy"] = a.value("pending_diplomacy", nlohmann::json::array());
+        root["pending_war_goals"] = a.value("pending_war_goals", nlohmann::json::array());
     }
     if (MenuManager::Get().QuickStartPending()) root["quick_start_pending"] = true;  // a load still requested
 

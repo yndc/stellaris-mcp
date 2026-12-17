@@ -1,15 +1,14 @@
 // What waits for the player, surfaced without being asked for:
-//   - every tool's result gets an [attention] note while event windows wait (an event pauses the
-//     game, and an agent busy with other tools would otherwise only notice much later);
+//   - tool results get an [attention] note while events or diplomatic replies wait
 //   - stellaris_run_until lets time pass and stops at the first thing that needs the player.
-// Both read the bridge's get_attention (paused, speed, date, pause_reason, pending_events).
+// Both read the bridge's get_attention.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { PipeClient } from "./pipe_client.js";
 import { sleep } from "./game_wait.js";
 
 // tools whose own result already says it
-const NO_NOTE = new Set(["stellaris_get_status", "stellaris_get_active_events", "stellaris_run_until"]);
+const NO_NOTE = new Set(["stellaris_get_status", "stellaris_run_until"]);
 
 async function attention(client: PipeClient): Promise<any | null> {
   try {
@@ -21,12 +20,22 @@ async function attention(client: PipeClient): Promise<any | null> {
   }
 }
 
-function note(a: any): string | null {
-  const events: any[] = a?.pending_events ?? [];
-  if (!events.length) return null;
+function diplomacyPending(a: any): boolean {
+  return !!(a?.pending_diplomacy?.length || a?.pending_war_goals?.length);
+}
+
+function note(a: any, tool: string): string | null {
+  const events: any[] = tool === "stellaris_get_active_events" ? [] : a?.pending_events ?? [];
+  const offers: any[] = tool === "stellaris_get_diplomatic_inbox" ? [] : a?.pending_diplomacy ?? [];
+  const goals: number[] = a?.pending_war_goals ?? [];
+  if (!events.length && !offers.length && !goals.length) return null;
   const list = events.map((e) => ({ window_id: e.window_id, kind: e.kind, event_key: e.event_key, title: e.title }));
   const paused = a.paused ? `game paused (${a.pause_reason})` : "game running";
-  return `[attention] ${events.length} event window(s) waiting, ${paused}: ${JSON.stringify(list)} -> stellaris_get_active_events, stellaris_resolve_event`;
+  const notes = [];
+  if (events.length) notes.push(`${events.length} event window(s) waiting, ${paused}: ${JSON.stringify(list)} -> stellaris_get_active_events, stellaris_resolve_event`);
+  if (offers.length) notes.push(`${offers.length} diplomatic decision(s) -> stellaris_get_diplomatic_inbox`);
+  if (goals.length) notes.push(`Choose defensive goals for war IDs ${goals.join(", ")} -> stellaris_get_war_goals, stellaris_set_defender_war_goal`);
+  return "[attention] " + notes.join("\n");
 }
 
 // wrap server.tool so that every handler registered after this adds the note
@@ -38,7 +47,7 @@ export function withAttentionNotes(server: McpServer, client: PipeClient) {
     if (typeof name === "string" && typeof handler === "function" && !NO_NOTE.has(name)) {
       args[args.length - 1] = async (...callArgs: any[]) => {
         const result = await handler(...callArgs);
-        const text = note(await attention(client));
+        const text = note(await attention(client), name);
         if (text && result && Array.isArray(result.content)) {
           result.content = [...result.content, { type: "text", text }];
         }
@@ -61,18 +70,30 @@ export function registerAttentionTools(server: McpServer, client: PipeClient) {
 
   server.tool(
     "stellaris_run_until",
-    "Let game time pass until something needs the player, then return with the game paused. Unpauses (at speed, when given) and stops at the first of: an event window opening (stopped_because \"event\"), the game pausing itself or being paused (\"paused\": pause_reason popup / player), the date after days or until_date (\"date\"), or max_seconds of real time (\"time_limit\"). Does not start while event windows wait (\"pending_events\": resolve them first). Returns the dates, days passed, why it stopped and the event windows waiting (details: stellaris_get_active_events).",
+    "Run until a decision, pause, date or time limit, then pause. Stops for events (pending_events or event) and by default for offers, votes and defensive war goals (pending_diplomacy or diplomacy). Returns stopped_because, the date and pending decisions.",
     {
       days: z.number().int().min(1).max(36000).optional().describe("Game days to run (30 = a month, 360 = a year)"),
+      stop_for_diplomacy: z.boolean().default(true).describe("Pause for proposals, votes or defensive war goals. Set false to defer the decision."),
       until_date: z.string().optional().describe("Run until this game date, YYYY.MM.DD"),
       speed: z.number().int().min(0).max(4).optional().describe("Game speed while running, 0 (slowest) .. 4 (fastest); default: as it is"),
       max_seconds: z.number().int().min(1).max(600).optional().describe("Real-time limit (default 60)"),
     },
-    async ({ days, until_date, speed, max_seconds }) => {
+    async ({ days, until_date, speed, max_seconds, stop_for_diplomacy }) => {
       try {
         let a = await attention(client);
         if (!a) return fail("No game is in (stellaris_load_game / stellaris_new_game)");
         const start = a.date as string | undefined;
+        if (stop_for_diplomacy && diplomacyPending(a)) {
+          if (!a.paused) {
+            const r = await client.request("set_paused", { paused: true });
+            if (r?.success === false) return fail(r.error ?? "Could not pause");
+            a = (await attention(client)) ?? a;
+          }
+          return ok({ stopped_because: "pending_diplomacy", date: a.date, paused: a.paused,
+            pending_diplomacy: a.pending_diplomacy ?? [], pending_war_goals: a.pending_war_goals ?? [],
+            pending_events: a.pending_events ?? [],
+            hint: "Check stellaris_get_diplomatic_inbox or stellaris_get_war_goals. Defer with stop_for_diplomacy=false" });
+        }
         if (a.pending_events?.length) {
           return ok({ stopped_because: "pending_events", date: start, paused: a.paused, pause_reason: a.pause_reason,
                       pending_events: a.pending_events, hint: "Resolve the waiting events first (stellaris_get_active_events, stellaris_resolve_event)" });
@@ -96,6 +117,10 @@ export function registerAttentionTools(server: McpServer, client: PipeClient) {
             break;
           }
           a = now;
+          if (stop_for_diplomacy && diplomacyPending(a)) {
+            reason = "diplomacy";
+            break;
+          }
           if (a.pending_events?.length) {
             reason = "event";
             break;
@@ -129,6 +154,8 @@ export function registerAttentionTools(server: McpServer, client: PipeClient) {
           game_paused_itself: pausedItself,
           pause_reason: pausedItself ? reasonBefore : "run_until",
           pending_events: a.pending_events ?? [],
+          pending_diplomacy: a.pending_diplomacy ?? [],
+          pending_war_goals: a.pending_war_goals ?? [],
           ...(a.pending_events?.length ? { hint: "stellaris_get_active_events for the texts and options, stellaris_resolve_event to answer" } : {}),
         });
       } catch (err: any) {

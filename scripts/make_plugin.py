@@ -8,6 +8,8 @@ The folder is what goes to Documents\\Paradox Interactive\\Stellaris\\plugins\\s
     mcp-server/              the MCP server: dist/, package.json, the lockfile and install.cmd; its
                              dependencies are installed by the user (install.cmd), not shipped
     README.md                plugin/README.md
+    docs/diplomacy.md        diplomacy tools, examples and compatibility
+    LICENSE                  project license
 
 The zip holds the same files at its root, so it can be unpacked into plugins\\stellaris-mcp\\ or
 installed with the launcher's "Install plugin". Fails when the manifest does not list the
@@ -65,6 +67,9 @@ def main():
     shutil.copy2(dll, out / manifest["dll"])
     shutil.copytree(ROOT / "plugin" / "defaults", out / "defaults")
     shutil.copy2(ROOT / "plugin" / "README.md", out / "README.md")
+    shutil.copy2(ROOT / "LICENSE", out / "LICENSE")
+    (out / "docs").mkdir()
+    shutil.copy2(ROOT / "docs" / "diplomacy.md", out / "docs" / "diplomacy.md")
     # the MCP server without its dependencies: they are installed on the user's machine when wanted
     # (mcp-server\install.cmd: npm ci --omit=dev from the lockfile), not shipped in the plugin
     shutil.copytree(server / "dist", out / "mcp-server" / "dist")

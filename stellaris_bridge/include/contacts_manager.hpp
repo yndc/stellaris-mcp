@@ -25,6 +25,8 @@ public:
     nlohmann::json GetDiplomaticActionsJson(uint32_t country_id);
     // propose one (native CDiploActionProposeCommand, as the view's confirm button)
     nlohmann::json ProposeDiplomaticAction(uint32_t country_id, const std::string& action);
+    nlohmann::json Diplomacy(const std::string& method, const nlohmann::json& params);
+    void AddDiplomaticAttention(nlohmann::json& out);
 
 private:
     ContactsManager() = default;

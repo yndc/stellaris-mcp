@@ -6,7 +6,7 @@ export function registerTools(server: McpServer, client: PipeClient) {
   // Tool 1: stellaris_get_status
   server.tool(
     "stellaris_get_status",
-    "Retrieves current Stellaris game status (Layer 1 Global Perception in progressive disclosure architecture). Includes session active state, pause state with pause_reason (event / popup / player) and resumes_when_closed, pending_events (the event windows waiting: window_id, kind, event_key, title; answer them with stellaris_get_active_events / stellaris_resolve_event), speed (0-4), date, empire statistics (empire_size, colonies, starbases, naval_capacity), empire resources (stockpile/income/expense/net for all 26 resources), situation_log indicators, council indicators, society indicators, leaders indicators, market indicators (is_galactic_market, market_fee_percent), discoveries indicators (held_relics_count, can_activate_relic), and contacts indicators (known_empires_count, pending_first_contacts_count).",
+    "Retrieves current Stellaris game status (Layer 1 Global Perception in progressive disclosure architecture). Includes session active state, pause state with pause_reason (event / popup / player) and resumes_when_closed, pending_diplomacy (offers and votes), pending_war_goals (war IDs needing a defensive goal), pending_events (the event windows waiting: window_id, kind, event_key, title; answer them with stellaris_get_active_events / stellaris_resolve_event), speed (0-4), date, empire statistics (empire_size, colonies, starbases, naval_capacity), empire resources (stockpile/income/expense/net for all 26 resources), situation_log indicators, council indicators, society indicators, leaders indicators, market indicators (is_galactic_market, market_fee_percent), discoveries indicators (held_relics_count, can_activate_relic), and contacts indicators (known_empires_count, pending_first_contacts_count).",
     {},
     async () => {
       try {
@@ -625,14 +625,14 @@ export function registerTools(server: McpServer, client: PipeClient) {
 
   server.tool(
     "stellaris_get_diplomatic_actions",
-    "Diplomatic actions the player can take toward one empire (Layer 2), as the game's diplomacy view lists them: each with its key (e.g. action_form_research_agreement), can_propose and, when not, the game's reason (opinion, trust, relations, a missing tech or treaty slot ...). Empire ids: stellaris_get_contacts. Propose one with stellaris_propose_diplomatic_action.",
+    "Diplomatic actions shown for a country from stellaris_get_contacts. Use stellaris_propose_diplomatic_action when can_propose is true. A tool field identifies actions that require extra choices and a separate preview.",
     { country_id: z.number().int().nonnegative().describe("The other empire's country id (stellaris_get_contacts)") },
     async ({ country_id }) => galaxyCall("get_diplomatic_actions", { country_id })
   );
 
   server.tool(
     "stellaris_propose_diplomatic_action",
-    "Propose a diplomatic action to an empire (native CDiploActionProposeCommand, as the diplomacy view's confirm button): e.g. an embassy, a research agreement, a commercial pact, a defensive pact, a non-aggression pact, a migration treaty, guaranteeing independence, closing or opening borders, rivalry, claims. Improving or harming relations and building a spy network are envoy jobs instead: stellaris_assign_leader slot envoy. The game checks it first and refuses with its own reason; the other empire answers on its own time. Keys: stellaris_get_diplomatic_actions. Actions with extra choices (war goals, trade deals, federation terms) are not covered here.",
+    "Propose a simple action from stellaris_get_diplomatic_actions, e.g. embassy, pact, rivalry or border change. For actions with terms use stellaris_declare_war, stellaris_offer_peace, stellaris_offer_trade, stellaris_propose_federation or stellaris_propose_subject_agreement. For improving or harming relations and espionage use stellaris_assign_leader slot envoy.",
     {
       country_id: z.number().int().nonnegative().describe("The other empire's country id"),
       action: z.string().describe("The action key from stellaris_get_diplomatic_actions"),

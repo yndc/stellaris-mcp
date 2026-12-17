@@ -1,7 +1,10 @@
 # Stellaris MCP bridge (launcher plugin)
 
-Lets AI agents read and play **Stellaris 4.5.4** (Windows x64) over MCP. `stellaris_bridge.dll` runs inside the game,
-reads engine state and posts the game's own commands; the MCP server in `mcp-server\` talks to it over the named pipe
+This fork adds [12 diplomacy tools](docs/diplomacy.md) for **Stellaris 4.6.2** (Windows x64, single-player).
+It uses the same plugin ID as the upstream project. Enable only one copy.
+
+`stellaris_bridge.dll` runs inside the game and posts the game's own commands.
+The MCP server in `mcp-server\` talks to it over the named pipe
 `\\.\pipe\stellaris_mcp_bridge`.
 
 Only for the `stellaris.exe` build listed in `stl-plugin.json` (`game.exe_timestamps`); the launcher does not load it
